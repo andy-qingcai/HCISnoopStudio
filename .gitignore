@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated captures / exports / build artifacts
+samples/external/
+*.btsnoop
+!samples/demo.btsnoop
+*.btsnooz
+*.csv.part
+dist/
+build/
+*.egg-info/
+.venv/
+*.hciidx
+sessions/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hci-snoop-studio"
+version = "1.0.0"
+description = "Pure-stdlib Android Bluetooth HCI (btsnoop) log analyzer with tkinter GUI and agent-friendly CLI"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+hci-studio = "hci_analyzer.presentation.cli:main"
+hci-analyzer = "hci_analyzer.presentation.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["hci_analyzer*"]
