@@ -102,13 +102,18 @@ query 里的 `t:`/`since:`/`until:`（文档明确为覆盖语义）。
 
 ```text
 dist/
+  HCISnoopStudio-1.0.0.zip             # 完整包：源码+测试+文档+运行产物（顶层目录）
+  HCISnoopStudio-1.0.0.tar.gz          # 同上，保留 POSIX 可执行位
   hci_snoop_studio.pyz                 # 单文件，python3 <pyz> ...
   hci-studio                           # POSIX 启动器（CLI 不强依赖 tkinter）
   HCI Snoop Studio.command             # macOS 双击
   install.sh                           # ~/.local/share + ~/.local/bin 链接
   README.txt
-  hci-snoop-studio-1.0.0.zip           # 上述 + README/docs/pyproject
+  hci-snoop-studio-1.0.0.zip           # 轻量团队运行包（pyz+启动器+README+docs+sample）
 ```
+
+完整包解压后根目录同时包含 `hci-studio`/`hci_snoop_studio.pyz`、`hci_analyzer/`、
+`tests/`、`tools/`、`docs/`、`samples/demo.btsnoop`，既可立即运行也可开发/重打包。
 
 - `python3 tools/build_dist.py` 用标准库 `zipapp` 构建，压缩；入口
   `hci_analyzer.presentation.cli:main`。

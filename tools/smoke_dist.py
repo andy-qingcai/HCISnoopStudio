@@ -40,6 +40,18 @@ def main() -> int:
         assert "HCI Snoop Studio.command" in names
         assert "samples/demo.btsnoop" in names
         assert any(name.startswith("docs/") for name in names)
+    full_zip = os.path.join(
+        DIST, "HCISnoopStudio-%s.zip" % version.split()[-1])
+    if os.path.exists(full_zip):
+        with zipfile.ZipFile(full_zip) as archive:
+            names = set(archive.namelist())
+            prefix = "HCISnoopStudio-%s/" % version.split()[-1]
+            for required in (prefix + "README.md",
+                             prefix + "hci_analyzer/presentation/gui/theme.py",
+                             prefix + "hci-studio",
+                             prefix + "docs/00-roadmap.md",
+                             prefix + "samples/demo.btsnoop"):
+                assert required in names, required
     print("dist smoke OK:", version)
     return 0
 

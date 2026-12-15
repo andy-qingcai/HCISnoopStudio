@@ -16,6 +16,7 @@ import os
 import shutil
 import stat
 import sys
+import tarfile
 import tempfile
 import zipapp
 import zipfile
@@ -208,11 +209,53 @@ def build() -> int:
                 path = os.path.join(directory, name)
                 archive.write(path, os.path.relpath(path, ROOT))
 
+    # Full source + runnable bundle (clean top-level directory).
+    prefix = "HCISnoopStudio-%s" % __version__
+    release_files = _release_files()
+    full_zip = os.path.join(DIST, "HCISnoopStudio-%s.zip" % __version__)
+    with zipfile.ZipFile(full_zip, "w", zipfile.ZIP_DEFLATED) as archive:
+        for src, rel in release_files:
+            archive.write(src, prefix + "/" + rel)
+    full_tar = os.path.join(DIST, "HCISnoopStudio-%s.tar.gz" % __version__)
+    with tarfile.open(full_tar, "w:gz") as archive:
+        for src, rel in release_files:
+            archive.add(src, arcname=prefix + "/" + rel, recursive=False)
+
     print("dist built:")
     for name in sorted(os.listdir(DIST)):
         path = os.path.join(DIST, name)
         print("  %-32s %8.1f KB" % (name, os.path.getsize(path) / 1024.0))
     return 0
+
+
+def _release_files():
+    """Tracked source tree + built launchers/pyz, excluding caches and dist."""
+    items = []
+    dist_artifacts = ("hci_snoop_studio.pyz", "hci-studio",
+                      "HCI Snoop Studio.command", "install.sh", "README.txt")
+    for name in dist_artifacts:
+        path = os.path.join(DIST, name)
+        if os.path.exists(path):
+            items.append((path, name))
+    for name in ("README.md", "pyproject.toml", "Makefile", "run.sh", ".gitignore"):
+        path = os.path.join(ROOT, name)
+        if os.path.exists(path):
+            items.append((path, name))
+    sample = os.path.join(ROOT, "samples", "demo.btsnoop")
+    if os.path.exists(sample):
+        items.append((sample, "samples/demo.btsnoop"))
+    for directory in ("hci_analyzer", "tests", "tools", "docs"):
+        base = os.path.join(ROOT, directory)
+        for current, dirs, files in os.walk(base):
+            dirs[:] = sorted(d for d in dirs
+                             if d != "__pycache__" and not d.startswith("."))
+            for name in sorted(files):
+                if name.endswith((".pyc", ".pyo")) or name == ".DS_Store":
+                    continue
+                path = os.path.join(current, name)
+                if os.path.isfile(path):
+                    items.append((path, os.path.relpath(path, ROOT)))
+    return items
 
 
 if __name__ == "__main__":

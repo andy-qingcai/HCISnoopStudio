@@ -110,11 +110,22 @@ demo 的 4 条 HID 通知导出后 `delta_prev_group_ms` 为 `10.000`。
 ```bash
 python3 tools/build_dist.py
 # dist/
-#   hci_snoop_studio.pyz          python3 dist/hci_snoop_studio.pyz selftest
+#   HCISnoopStudio-1.0.0.zip      完整包（源码+测试+文档+可运行 pyz/启动器，顶层目录）
+#   HCISnoopStudio-1.0.0.tar.gz   同上，POSIX 权限（保留可执行位）
+#   hci-snoop-studio-1.0.0.zip    轻量团队运行包（pyz+启动器+README+docs+样例）
+#   hci_snoop_studio.pyz          单文件运行：python3 dist/hci_snoop_studio.pyz selftest
 #   hci-studio                    启动器（CLI 无需 tkinter；GUI 才探测）
 #   HCI Snoop Studio.command      macOS 双击
 #   install.sh                    安装到 ~/.local/bin/hci-studio
-#   hci-snoop-studio-1.0.0.zip    团队分发（含 docs）
+```
+
+解压完整包后：
+```bash
+unzip dist/HCISnoopStudio-1.0.0.zip
+cd HCISnoopStudio-1.0.0
+./hci-studio                          # GUI
+./hci-studio selftest                 # CLI 冒烟
+python3 -m unittest discover -s tests # 109 个测试
 ```
 
 也可 `pip install .`（`dependencies=[]`）获得 `hci-studio` / `hci-analyzer` console scripts。
