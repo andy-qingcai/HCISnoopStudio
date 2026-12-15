@@ -26,36 +26,23 @@ from ...application.timefmt import format_duration_ms, format_span
 from ...domain.model.enums import Direction, PacketCategory
 from ...domain.model.packet import LayerNode
 from ...infrastructure.settings import SettingsStore
+from . import theme as theme_mod
 from .dialogs import ExportDialog
-
-CATEGORY_COLORS = {
-    PacketCategory.COMMAND: "#e8f0fe",
-    PacketCategory.EVENT: "#e6f4ea",
-    PacketCategory.ACL_ATT: "#fff4e5",
-    PacketCategory.ACL_SMP: "#f3e8fd",
-    PacketCategory.ACL_L2CAP_SIGNALING: "#e0f7fa",
-    PacketCategory.ACL_RFCOMM: "#fce4ec",
-    PacketCategory.ACL_SDP: "#f1f8e9",
-    PacketCategory.ACL_OTHER: "#f5f5f5",
-    PacketCategory.SCO: "#eeeeee",
-    PacketCategory.ISO: "#ede7f6",
-    PacketCategory.VENDOR: "#fff8e1",
-    PacketCategory.UNKNOWN: "#ffebee",
-}
+from .theme import CATEGORY_COLORS
 
 TABLE_COLUMNS = (
-    ("index", "#", 64, False),
-    ("file", "文件", 120, False),
-    ("time", "时间 (UTC)", 170, False),
-    ("rel", "Δms", 74, False),
-    ("dir", "方向", 46, False),
-    ("type", "类型", 66, False),
-    ("category", "类别", 132, False),
+    ("index", "#", 56, False),
+    ("file", "文件", 116, False),
+    ("time", "时间 (UTC)", 188, False),
+    ("rel", "Δms", 78, False),
+    ("dir", "方向", 50, False),
+    ("type", "类型", 88, False),
+    ("category", "类别", 148, False),
     ("summary", "摘要", 460, True),
     ("handle", "Conn", 64, False),
     ("att", "ATT", 64, False),
-    ("status", "Status", 54, False),
-    ("length", "长度", 56, False),
+    ("status", "Status", 60, False),
+    ("length", "长度", 60, False),
 )
 
 
@@ -74,11 +61,10 @@ class MainWindow:
         self._index_count = 0
 
         root.title("HCI Snoop Studio")
+        self.theme = theme_mod.apply_theme(root)
+        self.palette = self.theme.palette
         try:
-            style = ttk.Style(root)
-            style.theme_use("clam")
-            default_font = tkfont.nametofont("TkDefaultFont")
-            style.configure("Treeview", rowheight=default_font.metrics("linespace") + 6)
+            root.minsize(1120, 720)
         except tk.TclError:
             pass
 
@@ -163,74 +149,120 @@ class MainWindow:
         menubar.add_cascade(label="帮助", menu=help_menu)
         self.root.config(menu=menubar)
 
+    def _card(self, parent, padding=(12, 9)):
+        p = self.palette
+        outer = tk.Frame(parent, bg=p.surface, highlightbackground=p.border,
+                         highlightthickness=1, bd=0)
+        inner = ttk.Frame(outer, style="Card.TFrame", padding=padding)
+        inner.pack(fill="both", expand=True)
+        return outer, inner
+
+    def _build_header(self) -> None:
+        p = self.palette
+        self.header = tk.Canvas(self.root, height=82, highlightthickness=0,
+                                bd=0, bg=p.header_start)
+        self.header.pack(fill="x")
+        self.header.bind("<Configure>", self._draw_header)
+
+    def _draw_header(self, event=None) -> None:
+        p = self.palette
+        width = max(self.header.winfo_width(), 1)
+        theme_mod.header_gradient(self.header, p, width, 82)
+        ui = self.theme.ui_family
+        self.header.create_text(
+            26, 31, text="HCI Snoop Studio", anchor="w", fill="#ffffff",
+            font=(ui, 20, "bold"))
+        self.header.create_text(
+            26, 57, text="Android Bluetooth HCI · btsnoop 分析工作台",
+            anchor="w", fill=p.header_sub, font=(ui, 10))
+        if width > 760:
+            self.header.create_text(
+                width - 26, 40, text="离线 · 纯 Python 标准库 · DDD",
+                anchor="e", fill="#e0e7ff", font=(ui, 10))
+
     def _build_layout(self) -> None:
-        outer = ttk.Frame(self.root, padding=(8, 6))
+        p = self.palette
+        self._build_header()
+        outer = ttk.Frame(self.root, style="App.TFrame", padding=(12, 10))
         outer.pack(fill="both", expand=True)
 
-        toolbar = ttk.Frame(outer)
-        toolbar.pack(fill="x", pady=(0, 4))
-        ttk.Button(toolbar, text="打开…", command=self.open_dialog).pack(
-            side="left")
-        ttk.Button(toolbar, text="文件夹…", command=self.open_folder_dialog).pack(
-            side="left", padx=(4, 0))
-        self.export_button = ttk.Button(toolbar, text="导出 CSV…",
-                                        command=self.open_export_dialog)
-        self.export_button.pack(side="left", padx=(6, 12))
+        # ---- action toolbar ------------------------------------------
+        toolbar_outer, toolbar = self._card(outer, padding=(12, 9))
+        toolbar_outer.pack(fill="x", pady=(0, 8))
+        ttk.Button(toolbar, text="打开文件", style="Accent.TButton",
+                   command=self.open_dialog).pack(side="left")
+        ttk.Button(toolbar, text="打开文件夹", style="Card.TButton",
+                   command=self.open_folder_dialog).pack(side="left", padx=(8, 0))
+        self.export_button = ttk.Button(
+            toolbar, text="导出 CSV", style="Card.TButton",
+            command=self.open_export_dialog)
+        self.export_button.pack(side="left", padx=(8, 12))
         self.export_button.state(["disabled"])
-
-        ttk.Label(toolbar, text="搜索:").pack(side="left")
-        self.search_entry = ttk.Entry(toolbar, textvariable=self.search_var,
-                                      width=34)
-        self.search_entry.pack(side="left", padx=(4, 6))
-        ttk.Checkbutton(toolbar, text="深度", variable=self.deep_var,
+        ttk.Separator(toolbar, orient="vertical").pack(
+            side="left", fill="y", padx=(0, 12), pady=2)
+        ttk.Label(toolbar, text="搜索", style="Muted.TLabel").pack(side="left")
+        self.search_entry = ttk.Entry(toolbar, textvariable=self.search_var)
+        self.search_entry.pack(side="left", fill="x", expand=True, padx=(8, 10))
+        ttk.Checkbutton(toolbar, text="深度搜索", variable=self.deep_var,
+                        style="Card.TCheckbutton",
                         command=self._filters_changed).pack(side="left")
+        ttk.Button(toolbar, text="清除", style="Ghost.TButton",
+                   command=self._clear_filters).pack(side="left", padx=(6, 0))
 
-        self.category_button = ttk.Menubutton(toolbar, text="类别: 全部")
+        # ---- filters --------------------------------------------------
+        filter_outer, filt = self._card(outer, padding=(12, 9))
+        filter_outer.pack(fill="x", pady=(0, 8))
+
+        row0 = ttk.Frame(filt, style="Card.TFrame")
+        row0.pack(fill="x")
+        ttk.Label(row0, text="筛选", style="Section.TLabel").pack(
+            side="left", padx=(0, 12))
+        self.category_button = ttk.Menubutton(
+            row0, text="类别: 全部", style="Card.TMenubutton")
         self.category_menu = tk.Menu(self.category_button, tearoff=False)
         for category in CATEGORY_COLORS:
             self.category_menu.add_checkbutton(
                 label=category.label, variable=self.category_vars[category],
                 command=self._category_changed)
         self.category_button["menu"] = self.category_menu
-        self.category_button.pack(side="left", padx=(8, 4))
+        self.category_button.pack(side="left", padx=(0, 10))
 
-        ttk.Label(toolbar, text="方向:").pack(side="left")
+        ttk.Label(row0, text="方向", style="Muted.TLabel").pack(side="left")
         self.direction_combo = ttk.Combobox(
-            toolbar, textvariable=self.direction_var, width=6, state="readonly",
+            row0, textvariable=self.direction_var, width=6, state="readonly",
             values=("全部", "TX", "RX"))
-        self.direction_combo.pack(side="left", padx=(2, 6))
+        self.direction_combo.pack(side="left", padx=(6, 12))
         self.direction_combo.bind("<<ComboboxSelected>>",
                                   lambda event: self._filters_changed())
 
-        ttk.Label(toolbar, text="连接:").pack(side="left")
+        ttk.Label(row0, text="连接", style="Muted.TLabel").pack(side="left")
         self.connection_combo = ttk.Combobox(
-            toolbar, textvariable=self.connection_var, width=28, state="readonly",
-            values=("全部连接",))
+            row0, textvariable=self.connection_var, width=30,
+            state="readonly", values=("全部连接",))
         self.connection_combo.current(0)
-        self.connection_combo.pack(side="left", padx=(2, 6))
+        self.connection_combo.pack(side="left", padx=(6, 12))
         self.connection_combo.bind("<<ComboboxSelected>>",
                                    lambda event: self._filters_changed())
 
-        ttk.Checkbutton(toolbar, text="仅错误", variable=self.errors_var,
+        ttk.Checkbutton(row0, text="仅错误", variable=self.errors_var,
+                        style="Card.TCheckbutton",
                         command=self._filters_changed).pack(side="left")
-        ttk.Button(toolbar, text="清除", command=self._clear_filters).pack(
-            side="left", padx=(8, 0))
 
-        advanced = ttk.Frame(outer)
-        advanced.pack(fill="x", pady=(2, 4))
-        ttk.Label(advanced, text="ATT Handle:").pack(side="left")
-        ttk.Entry(advanced, textvariable=self.att_handle_var, width=12).pack(
-            side="left", padx=(2, 8))
-        ttk.Label(advanced, text="GATT UUID:").pack(side="left")
-        ttk.Entry(advanced, textvariable=self.uuid_var, width=18).pack(
-            side="left", padx=(2, 8))
-        ttk.Label(advanced, text="值正则:").pack(side="left")
-        ttk.Entry(advanced, textvariable=self.value_regex_var, width=24).pack(
-            side="left", padx=(2, 8))
-        ttk.Label(advanced, text="报文正则:").pack(side="left")
-        ttk.Entry(advanced, textvariable=self.packet_regex_var, width=20).pack(
-            side="left", padx=(2, 8))
-        preset = ttk.Menubutton(advanced, text="示例")
+        row1 = ttk.Frame(filt, style="Card.TFrame")
+        row1.pack(fill="x", pady=(8, 0))
+        ttk.Label(row1, text="ATT", style="Muted.TLabel").pack(side="left")
+        ttk.Entry(row1, textvariable=self.att_handle_var, width=11).pack(
+            side="left", padx=(6, 10))
+        ttk.Label(row1, text="UUID", style="Muted.TLabel").pack(side="left")
+        ttk.Entry(row1, textvariable=self.uuid_var, width=15).pack(
+            side="left", padx=(6, 10))
+        ttk.Label(row1, text="值正则", style="Muted.TLabel").pack(side="left")
+        ttk.Entry(row1, textvariable=self.value_regex_var, width=21).pack(
+            side="left", padx=(6, 10))
+        ttk.Label(row1, text="报文正则", style="Muted.TLabel").pack(side="left")
+        ttk.Entry(row1, textvariable=self.packet_regex_var, width=17).pack(
+            side="left", padx=(6, 10))
+        preset = ttk.Menubutton(row1, text="示例", style="Card.TMenubutton")
         preset_menu = tk.Menu(preset, tearoff=False)
         preset_menu.add_command(label="HID 服务 UUID 0x1812",
                                 command=lambda: self.uuid_var.set("1812"))
@@ -249,43 +281,62 @@ class MainWindow:
                                 command=self._clear_advanced)
         preset["menu"] = preset_menu
         preset.pack(side="left")
-        ttk.Label(advanced, text="例: att_handle:0x10-0x1f  uuid:2a4d  value:/temp=3\\d/",
-                  foreground="#777777").pack(side="left", padx=(10, 0))
+        ttk.Button(row1, text="语法 F1", style="Ghost.TButton",
+                   command=self.show_query_help).pack(side="right")
 
-        time_row = ttk.Frame(outer)
-        time_row.pack(fill="x", pady=(0, 4))
-        ttk.Label(time_row, text="时间范围:").pack(side="left")
-        ttk.Label(time_row, text="从").pack(side="left", padx=(4, 2))
-        ttk.Entry(time_row, textvariable=self.time_from_var, width=26).pack(
+        row2 = ttk.Frame(filt, style="Card.TFrame")
+        row2.pack(fill="x", pady=(8, 0))
+        ttk.Label(row2, text="时间范围", style="Muted.TLabel").pack(side="left")
+        ttk.Label(row2, text="从", style="Muted.TLabel").pack(
+            side="left", padx=(10, 4))
+        ttk.Entry(row2, textvariable=self.time_from_var, width=24).pack(
             side="left")
-        ttk.Label(time_row, text="到").pack(side="left", padx=(8, 2))
-        ttk.Entry(time_row, textvariable=self.time_to_var, width=26).pack(
+        ttk.Label(row2, text="到", style="Muted.TLabel").pack(
+            side="left", padx=(10, 4))
+        ttk.Entry(row2, textvariable=self.time_to_var, width=24).pack(
             side="left")
-        ttk.Label(time_row, text="例: +1.5s / 1500ms / @1700000000 / "
-                                 "2026-12-15T10:00:00Z（相对首条或绝对时间）",
-                  foreground="#777777").pack(side="left", padx=(10, 0))
+        ttk.Label(row2, text="例: +1.5s · 1500ms · @1700000000 · ISO (UTC)",
+                  style="Muted.TLabel").pack(side="left", padx=(12, 0))
 
-        summary = ttk.Label(outer, textvariable=self.summary_var,
-                            anchor="w", font=("TkDefaultFont", 10))
-        summary.pack(fill="x", pady=(2, 4))
+        # ---- summary --------------------------------------------------
+        summary_outer, summary = self._card(outer, padding=(14, 8))
+        summary_outer.pack(fill="x", pady=(0, 8))
+        ttk.Label(summary, textvariable=self.summary_var,
+                  style="Summary.TLabel", anchor="w").pack(fill="x")
 
+        # ---- table + detail -------------------------------------------
         self.paned = ttk.Panedwindow(outer, orient="horizontal")
         self.paned.pack(fill="both", expand=True)
 
-        left = ttk.Frame(self.paned)
-        right = ttk.Frame(self.paned)
-        self.paned.add(left, weight=3)
-        self.paned.add(right, weight=2)
+        left_outer = tk.Frame(self.paned, bg=p.surface,
+                              highlightbackground=p.border, highlightthickness=1)
+        right_outer = tk.Frame(self.paned, bg=p.surface,
+                               highlightbackground=p.border, highlightthickness=1)
+        self.paned.add(left_outer, weight=3)
+        self.paned.add(right_outer, weight=2)
 
-        table_frame = ttk.Frame(left)
-        table_frame.pack(fill="both", expand=True)
+        left = ttk.Frame(left_outer, style="Card.TFrame")
+        left.pack(fill="both", expand=True)
+        table_head = ttk.Frame(left, style="Card.TFrame", padding=(14, 9, 14, 4))
+        table_head.pack(fill="x")
+        ttk.Label(table_head, text="记录", style="CardTitle.TLabel").pack(
+            side="left")
+
+        table_frame = ttk.Frame(left, style="Card.TFrame")
+        table_frame.pack(fill="both", expand=True, padx=1)
         self.tree = ttk.Treeview(
             table_frame, columns=[c[0] for c in TABLE_COLUMNS],
             show="headings", selectmode="extended")
+        anchors = {
+            "index": "center", "file": "w", "time": "w", "rel": "e",
+            "dir": "center", "type": "center", "category": "w",
+            "summary": "w", "handle": "center", "att": "center",
+            "status": "center", "length": "e",
+        }
         for key, title, width, stretch in TABLE_COLUMNS:
-            self.tree.heading(key, text=title)
+            self.tree.heading(key, text=title, anchor="w")
             self.tree.column(key, width=width, minwidth=max(40, width // 2),
-                             stretch=stretch, anchor="w")
+                             stretch=stretch, anchor=anchors.get(key, "w"))
         yscroll = ttk.Scrollbar(table_frame, orient="vertical",
                                 command=self.tree.yview)
         xscroll = ttk.Scrollbar(table_frame, orient="horizontal",
@@ -297,72 +348,80 @@ class MainWindow:
         xscroll.grid(row=1, column=0, sticky="ew")
         table_frame.rowconfigure(0, weight=1)
         table_frame.columnconfigure(0, weight=1)
-        for category, color in CATEGORY_COLORS.items():
-            self.tree.tag_configure("cat_%d" % int(category), background=color)
-        self.tree.tag_configure("error", foreground="#b00020")
-        self.tree.tag_configure("truncated", background="#fff3cd")
+        theme_mod.configure_treeview_tags(self.tree, p)
         self.tree.bind("<<TreeviewSelect>>", self._on_tree_select)
         self.tree.bind("<Prior>", lambda event: self._page_delta(-1))
         self.tree.bind("<Next>", lambda event: self._page_delta(1))
 
-        pager = ttk.Frame(left)
-        pager.pack(fill="x", pady=(4, 0))
-        ttk.Button(pager, text="|<", width=3,
+        pager = ttk.Frame(left, style="Card.TFrame", padding=(10, 8))
+        pager.pack(fill="x")
+        ttk.Separator(pager, orient="horizontal").pack(fill="x", pady=(0, 6))
+        pager_row = ttk.Frame(pager, style="Card.TFrame")
+        pager_row.pack(fill="x")
+        ttk.Button(pager_row, text="|<", width=3, style="Pager.TButton",
                    command=lambda: self._goto_page(0)).pack(side="left")
-        ttk.Button(pager, text="<", width=3,
-                   command=lambda: self._page_delta(-1)).pack(side="left")
-        ttk.Button(pager, text=">", width=3,
-                   command=lambda: self._page_delta(1)).pack(side="left")
-        ttk.Button(pager, text=">|", width=3,
+        ttk.Button(pager_row, text="<", width=3, style="Pager.TButton",
+                   command=lambda: self._page_delta(-1)).pack(side="left", padx=2)
+        ttk.Button(pager_row, text=">", width=3, style="Pager.TButton",
+                   command=lambda: self._page_delta(1)).pack(side="left", padx=2)
+        ttk.Button(pager_row, text=">|", width=3, style="Pager.TButton",
                    command=self._goto_last).pack(side="left")
-        self.page_entry = ttk.Entry(pager, textvariable=self.page_var, width=6)
-        self.page_entry.pack(side="left", padx=(8, 2))
+        self.page_entry = ttk.Entry(pager_row, textvariable=self.page_var, width=6)
+        self.page_entry.pack(side="left", padx=(10, 4))
         self.page_entry.bind("<Return>", self._jump_page)
-        self.page_label = ttk.Label(pager, text="第 - / - 页")
+        self.page_label = ttk.Label(pager_row, text="第 - / - 页",
+                                    style="Muted.TLabel")
         self.page_label.pack(side="left", padx=(2, 8))
-        ttk.Label(pager, text="每页").pack(side="left")
+        ttk.Label(pager_row, text="每页", style="Muted.TLabel").pack(side="left")
         self.page_size_combo = ttk.Combobox(
-            pager, values=("500", "1000", "2000", "5000"), width=6,
+            pager_row, values=("500", "1000", "2000", "5000"), width=6,
             state="readonly")
         self.page_size_combo.set(str(self.settings.get("page_size", 1000)))
-        self.page_size_combo.pack(side="left", padx=2)
+        self.page_size_combo.pack(side="left", padx=(4, 2))
         self.page_size_combo.bind("<<ComboboxSelected>>", self._page_size_changed)
-        self.hit_label = ttk.Label(pager, text="")
+        self.hit_label = ttk.Label(pager_row, text="", style="Muted.TLabel")
         self.hit_label.pack(side="right")
 
-        self._build_detail(right)
+        self._build_detail(right_outer)
 
-        status = ttk.Frame(outer)
-        status.pack(fill="x", pady=(4, 0))
-        self.progress = ttk.Progressbar(status, mode="indeterminate", length=180)
-        self.progress.pack(side="right", padx=(6, 0))
-        self.cancel_button = ttk.Button(status, text="取消", command=self._cancel)
+        # ---- status bar ----------------------------------------------
+        status_outer, status = self._card(outer, padding=(12, 7))
+        status_outer.pack(fill="x", pady=(8, 0))
+        self.progress = ttk.Progressbar(status, mode="indeterminate", length=170)
+        self.cancel_button = ttk.Button(status, text="取消", style="Card.TButton",
+                                        command=self._cancel)
         self.status_label = ttk.Label(status, textvariable=self.status_var,
-                                      anchor="w")
+                                      style="Status.TLabel", anchor="w")
         self.status_label.pack(side="left", fill="x", expand=True)
 
         self.root.after(120, self._set_initial_sash)
 
     def _build_detail(self, parent) -> None:
-        header = ttk.Frame(parent)
+        p = self.palette
+        inner = ttk.Frame(parent, style="Card.TFrame")
+        inner.pack(fill="both", expand=True)
+        header = ttk.Frame(inner, style="Card.TFrame", padding=(14, 10, 14, 4))
         header.pack(fill="x")
         ttk.Label(header, textvariable=self.notes_var, anchor="w",
-                  foreground="#555555").pack(fill="x", pady=(0, 3))
-        notebook = ttk.Notebook(parent)
-        notebook.pack(fill="both", expand=True)
+                  style="Muted.TLabel").pack(fill="x")
+        notebook = ttk.Notebook(inner)
+        notebook.pack(fill="both", expand=True, padx=10, pady=(6, 10))
 
-        decode_frame = ttk.Frame(notebook)
-        hex_frame = ttk.Frame(notebook)
+        decode_frame = ttk.Frame(notebook, style="Card.TFrame")
+        hex_frame = ttk.Frame(notebook, style="Card.TFrame")
         notebook.add(decode_frame, text="解码")
         notebook.add(hex_frame, text="Hex")
 
         self.detail_tree = ttk.Treeview(
-            decode_frame, columns=("value",), show="tree headings")
+            decode_frame, columns=("value",), show="tree headings",
+            selectmode="browse")
         self.detail_tree.heading("#0", text="层 / 字段")
         self.detail_tree.heading("value", text="值")
         self.detail_tree.column("#0", width=210, minwidth=120, stretch=False)
         self.detail_tree.column("value", width=430, minwidth=180, stretch=True)
-        self.detail_tree.tag_configure("layer", font=("TkDefaultFont", 10, "bold"))
+        self.detail_tree.tag_configure(
+            "layer", font=(self.theme.ui_family, 10, "bold"),
+            foreground=p.accent)
         dscroll = ttk.Scrollbar(decode_frame, orient="vertical",
                                 command=self.detail_tree.yview)
         self.detail_tree.configure(yscrollcommand=dscroll.set)
@@ -370,8 +429,12 @@ class MainWindow:
         dscroll.pack(side="right", fill="y")
 
         mono = self._mono_font()
-        self.hex_text = tk.Text(hex_frame, wrap="none", font=mono,
-                                state="disabled", width=60, height=20)
+        self.hex_text = tk.Text(
+            hex_frame, wrap="none", font=mono, state="disabled",
+            width=60, height=20, bg=p.hex_bg, fg=p.hex_fg,
+            insertbackground="#ffffff", selectbackground=p.accent,
+            selectforeground="#ffffff", relief="flat", bd=0,
+            padx=12, pady=10, highlightthickness=0)
         hscroll = ttk.Scrollbar(hex_frame, orient="horizontal",
                                 command=self.hex_text.xview)
         vscroll = ttk.Scrollbar(hex_frame, orient="vertical",
@@ -385,15 +448,12 @@ class MainWindow:
         hex_frame.columnconfigure(0, weight=1)
 
     def _mono_font(self):
-        families = set(tkfont.families(self.root))
-        for name in ("Menlo", "Consolas", "DejaVu Sans Mono", "Courier New"):
-            if name in families:
-                return (name, 10)
-        return ("TkFixedFont", 10)
+        return (self.theme.mono_family, 10)
 
     def _set_initial_sash(self) -> None:
         try:
-            self.paned.sashpos(0, 780)
+            width = max(self.paned.winfo_width(), 900)
+            self.paned.sashpos(0, int(width * 0.62))
         except tk.TclError:
             pass
 
@@ -427,11 +487,15 @@ class MainWindow:
                 self.progress.configure(mode="indeterminate")
                 self.progress.start(15)
             if not self.cancel_button.winfo_ismapped():
-                self.cancel_button.pack(side="right", padx=(6, 0))
+                self.cancel_button.pack(side="right", padx=(8, 0))
+            if not self.progress.winfo_ismapped():
+                self.progress.pack(side="right", padx=(8, 0))
             self.export_button.state(["disabled"])
         else:
             self.progress.stop()
             self.progress.configure(mode="determinate", value=0)
+            if self.progress.winfo_ismapped():
+                self.progress.pack_forget()
             if self.cancel_button.winfo_ismapped():
                 self.cancel_button.pack_forget()
             if self.controller is not None and self.controller.session is not None:
@@ -568,7 +632,7 @@ class MainWindow:
         if stage in ("open", "export"):
             messagebox.showerror("错误", message, parent=self.root)
         elif stage == "query":
-            self.search_entry.configure(foreground="#b00020")
+            self.search_entry.configure(foreground=self.palette.danger)
             self.status_var.set("查询语法错误：%s" % message)
         else:
             self.status_var.set("%s 失败：%s" % (stage, message))
@@ -749,16 +813,23 @@ class MainWindow:
         if self.controller is None or self.controller.session is None:
             return
         stats = self.controller.session.capture.statistics
+        p = self.palette
         win = tk.Toplevel(self.root)
         win.title("问题摘要")
         win.transient(self.root)
+        win.configure(bg=p.bg)
         ttk.Label(win, text="总计 %d 条 · 错误 %d · 截断 %d" % (
             stats.record_count, stats.error_count,
             stats.truncated_records), anchor="w").pack(
-                fill="x", padx=10, pady=(8, 4))
+                fill="x", padx=12, pady=(10, 6))
         frame = ttk.Frame(win)
-        frame.pack(fill="both", expand=True, padx=10)
-        listbox = tk.Listbox(frame, width=72, height=12)
+        frame.pack(fill="both", expand=True, padx=12)
+        listbox = tk.Listbox(
+            frame, width=72, height=12, bg=p.surface, fg=p.text,
+            selectbackground=p.accent, selectforeground="#ffffff",
+            relief="flat", bd=0, highlightthickness=1,
+            highlightbackground=p.border, highlightcolor=p.accent,
+            font=(self.theme.ui_family, 11))
         listbox.pack(side="left", fill="both", expand=True)
         scroll = ttk.Scrollbar(frame, orient="vertical", command=listbox.yview)
         scroll.pack(side="right", fill="y")
@@ -790,7 +861,7 @@ class MainWindow:
                                         win.destroy())).pack(side="left")
         ttk.Button(buttons, text="关闭", command=win.destroy).pack(side="right")
         ttk.Label(buttons, text="双击错误项按 status 过滤",
-                  foreground="#777777").pack(side="left", padx=8)
+                  style="Muted.TLabel").pack(side="left", padx=8)
         win.grab_set()
 
     def show_query_help(self) -> None:
@@ -816,15 +887,20 @@ class MainWindow:
             "示例：handle:0x40 att_handle:0x0014 att_opcode:0x1b\n"
             "      uuid:1812 value:/0100/\n"
         )
+        p = self.palette
         win = tk.Toplevel(self.root)
         win.title("查询语法")
         win.transient(self.root)
+        win.configure(bg=p.bg)
         box = tk.Text(win, width=78, height=28, wrap="none",
-                      font=self._mono_font())
+                      font=self._mono_font(), bg=p.hex_bg, fg=p.hex_fg,
+                      insertbackground="#ffffff", relief="flat", bd=0,
+                      padx=14, pady=12, highlightthickness=0,
+                      selectbackground=p.accent, selectforeground="#ffffff")
         box.insert("1.0", text)
         box.configure(state="disabled")
-        box.pack(fill="both", expand=True)
-        ttk.Button(win, text="关闭", command=win.destroy).pack(pady=6)
+        box.pack(fill="both", expand=True, padx=10, pady=(10, 0))
+        ttk.Button(win, text="关闭", command=win.destroy).pack(pady=8)
         win.grab_set()
 
     def _about(self) -> None:

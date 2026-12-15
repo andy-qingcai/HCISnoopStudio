@@ -56,6 +56,12 @@ class ExportDialog(tk.Toplevel):
         on_submit: Callable[[ExportScope, List[ExportColumn], str, bool], None],
     ) -> None:
         super().__init__(parent)
+        try:
+            bg = ttk.Style(self).lookup("App.TFrame", "background")
+            if bg:
+                self.configure(bg=bg)
+        except tk.TclError:
+            pass
         self.title("导出 CSV")
         self.resizable(False, False)
         self.transient(parent)

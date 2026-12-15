@@ -28,6 +28,7 @@
 - CSV 导出：全部 / 当前筛选 / 选中；列可选，流式写出
 - **G 级日志**：≥200 MB 自动磁盘 mmap 列索引；懒空查询、时间 bisect 裁剪、文本分块取消、
   进度/ETA；后台索引可取消
+- **现代化界面**：Aurora 主题（渐变品牌头、卡片布局、统一控件样式、深色 Hex 终端、类别色/选中态）
 - **团队协作**：问题摘要（错误 Top/截断，双击过滤）、最近打开、保存/加载查询、F1 语法帮助
 - **Agent CLI**：`scan/info/query/export --json` 稳定 JSON、typed 字段、`--offset/--limit`、
   明确退出码；打包为 `dist/hci_snoop_studio.pyz` + 启动器 + 团队 zip

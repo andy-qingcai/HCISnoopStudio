@@ -65,6 +65,7 @@
 | `presentation/gui/controller.py` | UI 无关状态机：打开/查询/分页/详情/导出、generation 防陈旧 | 完成 |
 | `presentation/gui/tasks.py` | 单 worker 线程 + 消息队列 + 取消 | 完成 |
 | `presentation/gui/dialogs.py` | 导出范围/列/路径对话框 | 完成 |
+| `presentation/gui/theme.py` | Aurora 主题：Palette、ttk 样式、渐变头部、类别/标签配色 | 完成 |
 
 ## 其他
 

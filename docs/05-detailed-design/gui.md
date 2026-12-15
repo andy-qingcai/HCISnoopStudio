@@ -117,16 +117,30 @@ Tk main loop ──after(50ms)──▶ drain(queue) ──▶ update widgets
 | Home/End | 首/尾页 |
 | Cmd/Ctrl+C | 复制选中行摘要（详情焦点时复制 hex） |
 
-## 视觉
+## 视觉主题（Aurora，`presentation/gui/theme.py`）
 
-- 使用 `ttk.Style` 的 `clam` 主题（Tk 8.5 上比 aqua 更可控），自定义行高 22 px。
-- 类别配色（浅色背景 + 深色文字，保证可读）：
-  - Command `#e8f0fe` / Event `#e6f4ea` / ATT `#fff4e5` / SMP `#f3e8fd`
-  - L2CAP 信令 `#e0f7fa` / RFCOMM `#fce4ec` / SCO `#f5f5f5` / ISO `#ede7f6`
-  - 错误行：`#ffebee` + 红色 status 文本；选中行用主题默认高亮，不叠加类别色。
-- 等宽字体用于 hex：`Menlo`（macOS）/ `Consolas`（Windows）/ `DejaVu Sans Mono`（Linux），
-  用 `tkinter.font.families()` 探测。
-- 高 DPI：Tk 8.5 在 Retina 上由系统缩放；不手动 `tk scaling`，避免布局错乱。
+统一设计系统，纯 `ttk` + `tk.Canvas`，不引入任何 UI 包：
+
+- **基础**：`clam` 主题 + 集中式 `Palette`；页面背景 `#f3f5fa`、卡片 `#ffffff`、
+  边框 `#dfe5ef`、正文 `#1e293b`、次要文字 `#64748b`、强调色靛蓝 `#4f46e5`。
+- **字体**：UI 优先 `SF Pro Text` → `Helvetica Neue` → `Segoe UI` → `Arial`；
+  等宽 `SF Mono`/`Menlo`/`Consolas`，通过 `tkfont.families()` 探测并配置
+  `TkDefaultFont/TkTextFont/TkHeadingFont/TkMenuFont`。
+- **品牌头部**：全宽 `Canvas` 绘制 `#0f172a → #312e81` 渐变，白色 20pt 标题 +
+  副标题 + 右侧“离线 · 纯 Python 标准库 · DDD”。
+- **卡片布局**：操作栏（主按钮 Accent + 次按钮 + 搜索框）、筛选卡片（基础行 /
+  GATT·HID 行 / 时间行）、摘要条、记录卡片、详情卡片、状态栏，均为 1px 边框卡片。
+- **控件样式**：圆润的 `Accent.TButton`（白字靛蓝）、`Card.TButton`、`Ghost.TButton`、
+  `Pager.TButton`；输入框/下拉框聚焦时边框变强调色；Notebook 选中标签白底 + 靛蓝文字；
+  细滚动条；8px 进度条（空闲隐藏，仅任务时出现）。
+- **表格**：表头浅灰紫 `#eef2f8` + 小号粗体；行高由字体行距 + 10 计算；类别浅色底：
+  Command `#eef2ff` / Event `#ecfdf5` / ATT `#fff7ed` / SMP `#f5f3ff` /
+  L2CAP `#ecfeff` / RFCOMM `#fdf2f8` / SDP `#f0fdf4` / Other `#f8fafc` /
+  SCO `#f1f5f9` / ISO `#f5f3ff` / Vendor `#fffbeb` / Unknown `#fef2f2`；
+  选中行靛蓝底白字；截断行浅黄、错误状态红字。
+- **详情面板**：解码树层节点为靛蓝粗体；Hex 使用深色终端面板（`#0f172a` 底、
+  `#dbe4f0` 等宽字），与浅色主体形成对比。
+- **兼容**：Tk 8.5 与 Tk 9.x 均通过 gui_smoke；高 DPI 不手动 `tk scaling`。
 
 ## 空状态与错误
 
